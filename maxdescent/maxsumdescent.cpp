@@ -119,7 +119,7 @@ vector<int> backtrack_solution() {
         return {values[0][0]};
     }
 
-    int jCoord;
+    int jCoord = 0;
     for (int j = 0; j < num_rows; j++) {
         if (sums[num_rows - 1][j] == maxSum) {
             jCoord = j;
@@ -127,8 +127,10 @@ vector<int> backtrack_solution() {
     }
     st.push(values[num_rows-1][jCoord]);
     for (int i = num_rows - 1; i > 0; i--) {
-        if (jCoord == num_rows - 1) {
-            st.push(values[i-1][jCoord]);
+        // Row i-1 has only i entries (0..i-1), so the left edge can only come
+        // from directly above and the right edge only from up-left.
+        if (jCoord == 0) {
+            st.push(values[i-1][0]);
         }
         else if (jCoord == i) {
             st.push(values[i-1][jCoord-1]);
@@ -166,6 +168,14 @@ bool load_values_from_file(const string &filename) {
     vector<string> data;
     try {
         while (getline(input_file, line)) {
+            // Strip a Windows line ending, and skip blank lines (e.g. a trailing
+            // newline at the end of the file) so they are not read as a row
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            if (line.find_first_not_of(" \t") == string::npos) {
+                continue;
+            }
             data.push_back(line);
         }
         input_file.close();
@@ -182,17 +192,25 @@ bool load_values_from_file(const string &filename) {
         holder = "";
         values[i] = new int[i+1];
         sums[i] = new int[i+1];
-        int k = 0;
+        // Read the numbers with a stream. The old loop scanned characters
+        // until a space, which ran past the end of the line on the last number.
+        istringstream iss(data[i]);
         for (int j = 0; j < i+1; j++) {
             // j is how many ints in a row
-            holder = "";
-            //k is for how many digits in a number
-            while (data[i][k] != ' ' && data[i][k]!= '\n') {
-                holder += data[i][k];
-                k++;
+            bool ok = static_cast<bool>(iss >> holder);
+            if (ok) {
+                try {
+                    values[i][j] = stoi(holder);
+                } catch (const exception &e) {
+                    ok = false;
+                }
             }
-            k++;
-            values[i][j] = stoi(holder);
+            if (!ok) {
+                cerr << "Error: Row " << i + 1 << " should have " << i + 1
+                     << " integer values." << endl;
+                num_rows = i + 1; // so cleanup() frees exactly what was allocated
+                return false;
+            }
         }
     }
     return true;
@@ -218,12 +236,14 @@ int main(int argc, char * const argv[]) {
     }
     string filename(argv[1]);
     if (!load_values_from_file(filename)) {
+        cleanup();
         return 1;
     }
 
     if (num_rows == 0){
         cout << "Max sum: 0" << endl;
         cout << "Values: []" << endl;
+        cleanup();
         return 0;
     }
 

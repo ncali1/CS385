@@ -9,6 +9,7 @@
 #include <string>
 #include <sstream>
 #include <queue>
+#include <vector>
 #include <stack>
 
 using namespace std;
@@ -76,7 +77,20 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
         array[i] = new State*[capB+1];
         fill(array[i], array[i] + capB+1, nullptr);
     }
+    // Every State is created with new, so keep track of them all and free
+    // them (and the visited table) before returning. They used to leak.
+    vector<State*> allocated;
+    auto cleanup = [&]() {
+        for (State *s : allocated) {
+            delete s;
+        }
+        for (int i = 0; i < capA + 1; i++) {
+            delete [] array[i];
+        }
+        delete [] array;
+    };
     State *first = new State( 0, 0, capC, "Initial state.");
+    allocated.push_back(first);
     
     queue<State*> q;
     q.push(first);
@@ -96,6 +110,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
                 cout << temp->to_string() << endl;
                 answer.pop();
             }
+            cleanup();
             return "";
         }
         if (array[current->getA()][current->getB()] == nullptr) {
@@ -108,6 +123,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
             }
             else {
                 State *adder = new State(0, 0, 0, "work");
+                allocated.push_back(adder);
                 if (current->getC() > capA - current->getA()) {
                     adder -> setString(capA - current->getA(), "C", "A");
                     adder->resetVars(capA, current->getB(), current->getC() - (capA - current->getA()));
@@ -130,6 +146,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
             }
             else {
                 State *adder = new State(0, 0, 0, "work");
+                allocated.push_back(adder);
                 if (current->getB() > capA - current->getA()) {
                     adder -> setString(capA - current->getA(), "B", "A");
                     adder->resetVars(capA, current->getB() - (capA - current->getA()), current->getC());
@@ -152,6 +169,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
             }
             else {
                 State *adder = new State(0, 0, 0, "work");
+                allocated.push_back(adder);
                 if (current->getC() > capB - current->getB()) {
                     adder -> setString(capB - current->getB(), "C", "B");
                     adder->resetVars(current->getA(), capB, current->getC() - (capB - current->getB()));
@@ -174,6 +192,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
             }
             else {
                 State *adder = new State(0, 0, 0, "work");
+                allocated.push_back(adder);
                 if (current->getA() > capB - current->getB()) {
                     adder -> setString(capB - current->getB(), "A", "B");
                     adder->resetVars(current->getA() - (capB - current->getB()), capB, current->getC());
@@ -196,6 +215,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
             }
             else {
                 State *adder = new State(0, 0, 0, "work");
+                allocated.push_back(adder);
                 if (current->getB() > capC - current->getC()) {
                     adder -> setString(capC - current->getC(), "B", "C");
                     adder->resetVars(current->getA(), current->getB() - (capC - current->getC()), capC);
@@ -218,6 +238,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
             }
             else {
                 State *adder = new State(0, 0, 0, "work");
+                allocated.push_back(adder);
                 if (current->getA() > capC - current->getC()) {
                     adder -> setString(capC - current->getC(), "A", "C");
                     adder->resetVars(current->getA() - (capC - current->getC()), current->getB(), capC);
@@ -236,6 +257,7 @@ string bfs(int a, int b, int c, int capA, int capB, int capC) {
         }
        
     }
+    cleanup();
     return "No solution.";
 }
 

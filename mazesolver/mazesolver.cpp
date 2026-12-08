@@ -93,31 +93,20 @@ public:
      * Destructor. Used to free up memory allocated inside a MazeSolver.
      */
     ~MazeSolver() {
-        //todo
-        delete [] filename_.c_str();
+        // Free each row of the maze, then the array of rows. (The old code
+        // called delete[] on filename_.c_str(), memory owned by the string.)
+        for (int row = 0; row < num_rows_; row++) {
+            delete [] maze_[row];
+        }
+        delete [] maze_;
     }
 
     /**
      * Returns the path length of the solution.
      */
     int path_length() const {
-        // todo
-        int row, col, i, j;
-        row = i;
-        col = j;
-        int MazeSolver[1][1];
-        if (row > 0 && MazeSolver[i-1][j] == ' '){
-            return path_length(NORTH);
-        }else if (row < num_cols_ && MazeSolver[i+1][j] == ' ') {
-            return path_length(SOUTH);
-        }else if (col > 0  && MazeSolver[i][j-1] == ' ' ){
-            return path_length(EAST);
-        }else if (col < num_rows_ && MazeSolver[i][j+1] == ' '){
-            return path_length(WEST);
-        }else{
-            return path_length(Cell(row, col));
-        }
- 
+        // solve() counts every cell it marks on the final path
+        return path_length_;
     }
 
     /**
@@ -131,14 +120,11 @@ public:
      * Prints the ASCII maze on the screen with cout statements.
      */
     void display_maze() const {
-        //todo
-       int row, col; 
-       int MazeSolver[1][1]; 
-       for (int i = 0; i < col; i++){
-           for(int j = 0; j < row;j++){
-               cout <<  MazeSolver[i][j] << endl;
-           }
-           cout << endl;
+        for (int row = 0; row < num_rows_; row++) {
+            for (int col = 0; col < num_cols_; col++) {
+                cout << maze_[row][col];
+            }
+            cout << endl;
         }
     }
 
@@ -164,6 +150,9 @@ private:
         vector<string> v;
         string line;
         while (getline(input_file_, line)) {
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back(); // Windows line endings
+            }
             v.push_back(line);
         }
 
@@ -182,7 +171,9 @@ private:
         for (int row = 0; row < num_rows_; row++) {
             maze_[row] = new char[num_cols_];
             for (int col = 0; col < num_cols_; col++) {
-                maze_[row][col] = v[row][col];
+                // A short row is treated as walled off past its end
+                maze_[row][col] = col < static_cast<int>(v[row].length())
+                                  ? v[row][col] : WALL_CHARACTER;
             }
         }
         start_ = points[0];
@@ -200,16 +191,28 @@ private:
         stack<Cell> st;
         unsigned int last_row = num_rows_ - 1, last_col = num_cols_ - 1;
 
-        // TODO - missing section
-        for (unsigned int i = 1; i < last_col;i++){
-            for (unsigned int j = 1; j < last_row; j++){
-                if (last_row == ' ' || last_col == ' ' ){
-                    st.push(MazeSolver[i-1][j-1]);
-                    points.push_back(st.top());
-                    st.pop();
-                }
+        // Walk the outer border once (each cell visited exactly once, corners
+        // included) and collect the open cells.
+        auto is_open = [&v](unsigned int row, unsigned int col) {
+            return col < v[row].length() && v[row][col] == SPACE_CHARACTER;
+        };
+        for (unsigned int col = 0; col <= last_col; col++) {
+            if (is_open(0, col)) {
+                points.push_back(Cell(0, col));
+            }
+            if (last_row > 0 && is_open(last_row, col)) {
+                points.push_back(Cell(last_row, col));
             }
         }
+        for (unsigned int row = 1; row < last_row; row++) {
+            if (is_open(row, 0)) {
+                points.push_back(Cell(row, 0));
+            }
+            if (last_col > 0 && is_open(row, last_col)) {
+                points.push_back(Cell(row, last_col));
+            }
+        }
+        (void) st; // stack from the original skeleton, not needed
 
         size_t num_openings = points.size();
         if (num_openings == 0) {
@@ -228,22 +231,25 @@ private:
      * the ending cell. Uses recursive backtracking to mark the path.
      */
     bool solve(Cell cell) {
-        //todo
-        MazeSolver[row][col] = '#';
-        if (row == cell.row && col == cell.col){
+        // Mark this cell as part of the path
+        maze_[cell.row][cell.col] = MARK_CHARACTER;
+        path_length_++;
+        if (cell == end_) {
             return true;
-        }else if (row > 0 && MazeSolver[row-1][col] == ' ' && solve(NORTH)){
-            return true;
-        }else if (row < num_cols_ && MazeSolver[row+1][col] == ' ' && solve(SOUTH)){
-            return true;
-        }else if (col > 0  && MazeSolver[row][col-1] == ' ' && solve(EAST)){
-            return true;
-        }else if (col < num_rows_ && MazeSolver[row][col+1] == ' ' && solve(WEST)){
-            return true;
-        }else{
-            MazeSolver[row][col] = ' ';
-            return false; 
         }
+        // Try each direction in order (north, east, south, west)
+        for (direction_t direction : directions) {
+            Cell next = cell.adjacent_cell(direction);
+            if (next.row >= 0 && next.row < num_rows_ &&
+                next.col >= 0 && next.col < num_cols_ &&
+                maze_[next.row][next.col] == SPACE_CHARACTER && solve(next)) {
+                return true;
+            }
+        }
+        // Dead end: unmark this cell and backtrack
+        maze_[cell.row][cell.col] = SPACE_CHARACTER;
+        path_length_--;
+        return false;
     }
 };
 

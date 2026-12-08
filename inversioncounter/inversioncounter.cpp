@@ -104,10 +104,12 @@ int main(int argc, char *argv[]) {
     vector<int> values;
     string str;
     str.reserve(11);
-    char c;
+    int c; // int, not char, so EOF can be told apart from a real character
     while (true) {
         c = getchar();
-        const bool eoln = c == '\r' || c == '\n';
+        // Treat end of input like end of line; otherwise input without a
+        // trailing newline looped forever
+        const bool eoln = c == '\r' || c == '\n' || c == EOF;
         if (isspace(c) || eoln) {
             if (str.length() > 0) {
                 iss.str(str);

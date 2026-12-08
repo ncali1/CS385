@@ -1,0 +1,13 @@
+# Build output (rebuild with make)
+*.o
+inversioncounter/inversioncounter
+maxdescent/maxsumdescent
+mazesolver/mazesolver
+quickselect/quickselect
+sieve/sieve
+sqrt/sqrt
+stairclimber/stairclimber
+student/student
+unique/unique
+waterjug/waterjugpuzzle
+RBTree/testrbt
